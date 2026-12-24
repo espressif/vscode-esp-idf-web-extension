@@ -83,6 +83,10 @@
       {
         "command": "espIdfWeb.eraseFlash",
         "title": "ESP-IDF-Web Erase flash"
+      },
+      {
+        "command": "espIdfWeb.selectMonitorRomElf",
+        "title": "ESP-IDF-Web Select monitor ROM ELF"
       }
     ],
     "configuration": [
@@ -107,16 +111,6 @@
             "description": "Baud rate for flash command",
             "scope": "window"
           },
-          "idfWeb.monitorBaudRate": {
-            "type": "number",
-            "default": 115200,
-            "enum": [
-              74880,
-              115200
-            ],
-            "description": "Baud rate for monitor when no workspace folder or project_description.json is available",
-            "scope": "window"
-          },
           "idfWeb.enableStatusBarIcons": {
             "type": "boolean",
             "default": true,
@@ -127,6 +121,146 @@
             "type": "boolean",
             "default": false,
             "description": "Select WCH CH340/CH341 adapters with WebUSB so flash can change baud in place. Leave off for CP2102, FTDI, ESP USB-JTAG, and CH343 (CDC).",
+            "scope": "window"
+          }
+        }
+      },
+      {
+        "title": "ESP-IDF Web Monitor",
+        "properties": {
+          "idfWeb.monitor.baudRate": {
+            "type": "number",
+            "default": 115200,
+            "enum": [
+              74880,
+              115200
+            ],
+            "description": "Baud rate for monitor when no workspace folder or project_description.json is available",
+            "scope": "window"
+          },
+          "idfWeb.monitor.target": {
+            "type": "string",
+            "default": "esp32",
+            "enum": [
+              "esp32",
+              "esp32s2",
+              "esp32s3",
+              "esp32c2",
+              "esp32c3",
+              "esp32c6",
+              "esp32h2",
+              "esp32p4"
+            ],
+            "description": "Chip name used when project_description.json has no target. ESP32 uses the longer bootloader delays.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.printFilter": {
+            "type": "string",
+            "default": "",
+            "description": "ESP log filter, for example wifi:I *:E. Empty shows every line.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.eol": {
+            "type": "string",
+            "default": "CR",
+            "enum": [
+              "CR",
+              "LF",
+              "CRLF"
+            ],
+            "description": "Line ending written to the device.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.noReset": {
+            "type": "boolean",
+            "default": false,
+            "description": "Skip the hard reset that normally runs on the first open.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.timestamps": {
+            "type": "boolean",
+            "default": false,
+            "description": "Prefix each chip line with a timestamp.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.timestampFormat": {
+            "type": "string",
+            "default": "%Y-%m-%d %H:%M:%S",
+            "description": "Timestamp format. Python strftime subset: %Y %m %d %H %M %S %f %%.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.decodeAddresses": {
+            "type": "boolean",
+            "default": true,
+            "description": "Resolve 0x addresses that fall in an executable ELF section.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.decodePanic": {
+            "type": "string",
+            "default": "backtrace",
+            "enum": [
+              "disable",
+              "backtrace"
+            ],
+            "description": "backtrace captures a panic register dump. disable leaves the dump undecoded.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.decodeCoredumps": {
+            "type": "string",
+            "default": "info",
+            "enum": [
+              "info",
+              "disable"
+            ],
+            "description": "info captures a UART core dump. disable lets the bytes pass through.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.autoColor": {
+            "type": "boolean",
+            "default": true,
+            "description": "Paint I, W, and E log lines.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.reconnectDelay": {
+            "type": "number",
+            "default": 0.5,
+            "description": "Seconds to wait before reopening a dropped port. Reconnect does not reset.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.openPortAttempts": {
+            "type": "number",
+            "default": 1,
+            "description": "Cold-start open attempts. 1 fails immediately, 0 retries forever.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.encrypted": {
+            "type": "boolean",
+            "default": false,
+            "description": "Report flash requests as encrypted targets.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.skipMenuKey": {
+            "type": "boolean",
+            "default": true,
+            "description": "When true, Ctrl monitor commands work without pressing the menu key first.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.customResetSequence": {
+            "type": "string",
+            "default": "",
+            "description": "Custom bootloader sequence (D0|R1|W0.1|U0,1). Empty uses the default classic or USB-JTAG sequence.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.customHardResetSequence": {
+            "type": "string",
+            "default": "",
+            "description": "Custom hard-reset sequence. Same grammar as idfWeb.monitor.customResetSequence. Empty uses the default hard reset.",
+            "scope": "window"
+          },
+          "idfWeb.monitor.romElf": {
+            "type": "string",
+            "default": "",
+            "description": "Path to the ROM ELF used when an address is not in any application image. Empty skips ROM decode. Relative values are joined with the workspace folder. Use ESP-IDF-Web Select monitor ROM ELF to pick a file.",
             "scope": "window"
           }
         }
@@ -168,9 +302,10 @@
     "webpack-cli": "^5.1.4"
   },
   "dependencies": {
+    "@espressif/esp-idf-monitor-js": "0.2.0",
     "@types/w3c-web-usb": "^1.0.10",
     "crypto-js": "^4.2.0",
-    "esptool-js": "^0.7.0",
+    "esptool-js": "0.8.0",
     "web-serial-polyfill": "^1.0.15"
   }
 }

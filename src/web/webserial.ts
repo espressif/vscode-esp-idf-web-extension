@@ -189,9 +189,8 @@ export async function flashAndMonitor(workspaceFolder: Uri, port: SerialPort) {
       cancelToken: CancellationToken,
     ) => {
       try {
-        const transport = await flashTask(workspaceFolder, port, progress);
-        await transport.waitForUnlock(500);
-        await IDFWebMonitorTerminal.init(workspaceFolder, transport);
+        await flashTask(workspaceFolder, port, progress);
+        await IDFWebMonitorTerminal.init(workspaceFolder, port);
       } catch (error: any) {
         isFlashing = false;
         handleMonitorError(error);

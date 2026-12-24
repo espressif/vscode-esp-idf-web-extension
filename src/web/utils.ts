@@ -27,6 +27,7 @@ import {
 } from "vscode";
 import { FlashSectionMessage, PartitionInfo } from "./webserial";
 import { Transport, UsbJtagSerialReset, USB_JTAG_SERIAL_PID } from "esptool-js";
+import { getConfiguredMonitorBaudRate } from "./monitorOptions";
 
 export const OUTPUT_CHANNEL_NAME = "ESP-IDF Web";
 
@@ -43,11 +44,6 @@ export const errorNotificationMessage =
 // https://issues.chromium.org/issues/40137537
 const webUsbPolyfillClaimError =
   "Failed to execute 'claimInterface' on 'USBDevice': Unable to claim interface.";
-
-const encoder = new TextEncoder();
-export const stringToUInt8Array = function (textString: string) {
-  return encoder.encode(textString);
-};
 
 const decoder = new TextDecoder("utf-8");
 export function uInt8ArrayToString(fileBuffer: Uint8Array) {
@@ -88,6 +84,14 @@ export async function handleMonitorError(error: any) {
         : errorNotificationMessage;
     window.showErrorMessage(message);
     outputChnl.appendLine(message);
+    return;
+  } else if (
+    error instanceof Error &&
+    (error.message.includes("ROM ELF") ||
+      error.message.includes("idfWeb.monitor.romElf"))
+  ) {
+    window.showErrorMessage(error.message);
+    outputChnl.appendLine(error.message);
     return;
   } else if (errorMessage === webUsbPolyfillClaimError) {
     if ((navigator as any).serial) {
@@ -242,24 +246,101 @@ export async function getBuildDirectoryFileContent(
   return uInt8ArrayToString(resultFileContent);
 }
 
-const DEFAULT_MONITOR_BAUD_RATE = 115200;
-
-function getConfiguredMonitorBaudRate() {
-  const configBaud = workspace
-    .getConfiguration("")
-    .get("idfWeb.monitorBaudRate") as number;
-  return configBaud || DEFAULT_MONITOR_BAUD_RATE;
-}
-
 function isMissingBuildFileError(error: unknown) {
   return isBuildPathUserError(error);
 }
 
 function logMonitorBaudFallback(reason: string) {
   const outputChnl = getOutputChannel();
-  const message = `Using idfWeb.monitorBaudRate for monitor baud rate.\nReason ${reason}`;
+  const message = `Using idfWeb.monitor.baudRate for monitor baud rate.\nReason ${reason}`;
   outputChnl.appendLine(message);
   window.showInformationMessage(message);
+}
+
+export interface MonitorElfFile {
+  name: string;
+  data: Uint8Array;
+}
+
+export interface MonitorSessionInfo {
+  baudRate: number;
+  target?: string;
+  elfFiles: MonitorElfFile[];
+}
+
+function elfRelativePath(elfPath: string) {
+  const normalized = elfPath.replace(/\\/g, "/");
+  const bootloaderIndex = normalized.lastIndexOf("/bootloader/");
+  if (bootloaderIndex !== -1) {
+    return normalized.slice(bootloaderIndex + 1);
+  }
+  if (
+    !normalized.startsWith("/") &&
+    !/^[A-Za-z]:\//.test(normalized)
+  ) {
+    return normalized;
+  }
+  return normalized.slice(normalized.lastIndexOf("/") + 1);
+}
+
+async function tryReadMonitorElf(
+  workspaceFolder: Uri,
+  elfPath: string,
+): Promise<MonitorElfFile | undefined> {
+  const relativePath = elfRelativePath(elfPath);
+  if (!relativePath) {
+    return undefined;
+  }
+  try {
+    const data = await getBuildDirectoryFileBuffer(
+      workspaceFolder,
+      relativePath,
+    );
+    const name = relativePath.slice(relativePath.lastIndexOf("/") + 1);
+    return { name, data };
+  } catch {
+    return undefined;
+  }
+}
+
+export async function getMonitorSessionInfo(
+  workspaceFolder?: Uri,
+): Promise<MonitorSessionInfo> {
+  const baudRate = await getMonitorBaudRate(workspaceFolder);
+  if (!workspaceFolder) {
+    return { baudRate, elfFiles: [] };
+  }
+
+  try {
+    const projDescContentStr = await getBuildDirectoryFileContent(
+      workspaceFolder,
+      "project_description.json",
+    );
+    const projDescFileJson = JSON.parse(projDescContentStr);
+    const elfFiles: MonitorElfFile[] = [];
+    for (const field of ["app_elf", "bootloader_elf"]) {
+      const elfPath = projDescFileJson[field];
+      if (typeof elfPath === "string" && elfPath) {
+        const elfFile = await tryReadMonitorElf(workspaceFolder, elfPath);
+        if (elfFile) {
+          elfFiles.push(elfFile);
+        }
+      }
+    }
+    return {
+      baudRate,
+      target:
+        typeof projDescFileJson["target"] === "string"
+          ? projDescFileJson["target"]
+          : undefined,
+      elfFiles,
+    };
+  } catch (error) {
+    if (!isMissingBuildFileError(error)) {
+      throw error;
+    }
+    return { baudRate, elfFiles: [] };
+  }
 }
 
 export async function getMonitorBaudRate(workspaceFolder?: Uri) {
@@ -286,13 +367,13 @@ export async function getMonitorBaudRate(workspaceFolder?: Uri) {
           ? error.message
           : "project_description.json not found.",
       );
-      return getConfiguredMonitorBaudRate();
+      return getConfiguredMonitorBaudRate(workspaceFolder);
     }
     logMonitorBaudFallback("project_description.json not found.");
   } else {
     logMonitorBaudFallback("No workspace folder opened.");
   }
-  return getConfiguredMonitorBaudRate();
+  return getConfiguredMonitorBaudRate(workspaceFolder);
 }
 
 export async function getFlashSectionsForCurrentWorkspace(

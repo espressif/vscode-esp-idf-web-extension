@@ -27,6 +27,7 @@ import { IDFWebSerialPort } from "./portManager";
 import { createStatusBarItem, getOutputChannel } from "./utils";
 import { IDFWebMonitorTerminal } from "./monitorTerminalManager";
 import { monitorWithWebserial } from "./monitor";
+import { selectMonitorRomElf } from "./monitorOptions";
 
 const statusBarItems: { [key: string]: vscode.StatusBarItem } = {};
 
@@ -161,6 +162,14 @@ export function activate(context: vscode.ExtensionContext) {
     },
   );
   context.subscriptions.push(eraseFlashCmd);
+
+  const selectMonitorRomElfCmd = vscode.commands.registerCommand(
+    "espIdfWeb.selectMonitorRomElf",
+    async () => {
+      await selectMonitorRomElf();
+    },
+  );
+  context.subscriptions.push(selectMonitorRomElfCmd);
 
   createStatusBarItems();
   context.subscriptions.push(

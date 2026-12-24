@@ -16,7 +16,6 @@
  * limitations under the License.
  */
 
-import { Transport } from "esptool-js";
 import { Uri } from "vscode";
 import { IDFWebMonitorTerminal } from "./monitorTerminalManager";
 import { handleMonitorError } from "./utils";
@@ -29,8 +28,7 @@ export async function monitorWithWebserial(
     return;
   }
   try {
-    const transport = new Transport(port);
-    await IDFWebMonitorTerminal.init(workspaceFolder, transport);
+    await IDFWebMonitorTerminal.init(workspaceFolder, port);
   } catch (error: any) {
     handleMonitorError(error);
     await IDFWebMonitorTerminal.dispose();

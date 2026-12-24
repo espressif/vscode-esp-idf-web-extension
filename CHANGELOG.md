@@ -2,6 +2,12 @@
 
 All notable changes to the ESP-IDF Web Extension for VS Code will be documented in this file.
 
+## [0.1.0]
+
+- Replace the custom serial monitor with `@espressif/esp-idf-monitor-js`. The monitor now supports IDF keyboard commands, ELF address decode, panic backtraces, and core dump reports when build artifacts are available.
+- Add an **ESP-IDF Web Monitor** settings section with `idfWeb.monitor.*` keys for esp-idf-monitor-js options. Rename `idfWeb.monitorBaudRate` to `idfWeb.monitor.baudRate`. Add `idfWeb.monitor.romElf` and **ESP-IDF-Web Select monitor ROM ELF** so ROM addresses can be decoded.
+- Update esptool-js to v0.8.0. Flasher stubs now come from `esp-flasher-stub`, and the loader includes baud-reopen, reset, and ESP32-P4 flash fixes.
+
 ## [0.0.5]
 
 - Use `idfWeb.buildPath` for flash and monitor artifacts (empty default is `${workspaceFolder}/build`). See [PR #31](https://github.com/espressif/vscode-esp-idf-web-extension/pull/31).
