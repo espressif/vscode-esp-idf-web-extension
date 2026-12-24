@@ -16,22 +16,37 @@
  * limitations under the License.
  */
 
-import { Transport } from "esptool-js";
+import {
+  IDFMonitor,
+  MonitorPort,
+} from "@espressif/esp-idf-monitor-js";
 import { Terminal, Uri, window } from "vscode";
-import { getMonitorBaudRate, handleMonitorError } from "./utils";
-import { SerialTerminal } from "./serialPseudoTerminal";
+import {
+  getMonitorSessionInfo,
+  handleMonitorError,
+  MonitorSessionInfo,
+} from "./utils";
+import {
+  loadMonitorRomElf,
+  readMonitorOptionSettings,
+} from "./monitorOptions";
+import { MonitorPseudoterminal } from "./serialPseudoTerminal";
 
 export const TERMINAL_NAME = "ESP-IDF Web Monitor";
 
 export class IDFWebMonitorTerminal {
   private static instance: Terminal | undefined = undefined;
-  private static serialTerminal: SerialTerminal | undefined = undefined;
+  private static pty: MonitorPseudoterminal | undefined = undefined;
+  private static monitor: IDFMonitor | undefined = undefined;
+  private static workspaceFolder: Uri | undefined = undefined;
+  private static port: SerialPort | undefined = undefined;
+  private static disposing = false;
 
-  static async init(workspaceFolder: Uri | undefined, transport: Transport) {
+  static async init(workspaceFolder: Uri | undefined, port: SerialPort) {
     if (!this.instance) {
       this.instance = await this.createMonitorTerminal(
         workspaceFolder,
-        transport,
+        port,
       );
     }
     return this.instance;
@@ -42,33 +57,114 @@ export class IDFWebMonitorTerminal {
   }
 
   static async dispose() {
-    await this.serialTerminal?.close();
-    this.instance = undefined;
-    this.serialTerminal = undefined;
+    if (this.disposing) {
+      return;
+    }
+    this.disposing = true;
+    try {
+      const monitor = this.monitor;
+      const terminal = this.instance;
+      this.monitor = undefined;
+      this.pty = undefined;
+      this.instance = undefined;
+      this.workspaceFolder = undefined;
+      this.port = undefined;
+      await monitor?.stop();
+      terminal?.dispose();
+    } finally {
+      this.disposing = false;
+    }
   }
 
   static async createMonitorTerminal(
     workspaceFolder: Uri | undefined,
-    transport: Transport,
+    port: SerialPort,
   ) {
-    const monitorBaudRate = await getMonitorBaudRate(workspaceFolder);
-    if (!monitorBaudRate) {
+    let session: MonitorSessionInfo;
+    try {
+      session = await getMonitorSessionInfo(workspaceFolder);
+    } catch (error) {
+      handleMonitorError(error);
+      return;
+    }
+    if (!session.baudRate) {
       return;
     }
 
-    try {
-      await transport.connect(monitorBaudRate, { baudRate: monitorBaudRate });
-    } catch (error) {
-      handleMonitorError(error);
-      IDFWebMonitorTerminal.dispose();
-      return;
-    }
-    this.serialTerminal = new SerialTerminal(transport);
-    let idfTerminal = window.createTerminal({
+    this.workspaceFolder = workspaceFolder;
+    this.port = port;
+    this.pty = new MonitorPseudoterminal(
+      () => this.startMonitor(session, port),
+      async () => {
+        if (!this.disposing) {
+          await this.dispose();
+        }
+      },
+    );
+    const idfTerminal = window.createTerminal({
       name: TERMINAL_NAME,
-      pty: this.serialTerminal,
+      pty: this.pty,
     });
     idfTerminal.show();
     return idfTerminal;
+  }
+
+  private static async startMonitor(
+    session: MonitorSessionInfo,
+    port: SerialPort,
+  ) {
+    const pty = this.pty;
+    if (!pty) {
+      return;
+    }
+    const workspaceFolder = this.workspaceFolder;
+    try {
+      const options = readMonitorOptionSettings(workspaceFolder);
+      const romElf = await loadMonitorRomElf(workspaceFolder);
+      const monitor = new IDFMonitor({
+        port: port as unknown as MonitorPort,
+        terminal: pty,
+        baudRate: session.baudRate,
+        elfFiles: session.elfFiles,
+        romElf,
+        ...options,
+        target: session.target ?? options.target,
+      });
+      this.monitor = monitor;
+      this.wireEvents(monitor);
+      await monitor.start();
+    } catch (error) {
+      handleMonitorError(error);
+      await this.dispose();
+    }
+  }
+
+  private static wireEvents(monitor: IDFMonitor) {
+    monitor.on("exit", () => {
+      void this.dispose();
+    });
+    monitor.on("gdb_stub", () => {
+      window.showInformationMessage(
+        "GDB stub detected. This web extension cannot attach a debugger; continuing the monitor.",
+      );
+      void monitor.continueStub();
+    });
+    monitor.on("flash", () => {
+      void this.handleFlashRequest();
+    });
+  }
+
+  private static async handleFlashRequest() {
+    const workspaceFolder = this.workspaceFolder;
+    const port = this.port;
+    await this.dispose();
+    if (!workspaceFolder || !port) {
+      window.showErrorMessage(
+        "Open a workspace folder to flash from the monitor.",
+      );
+      return;
+    }
+    const { flashAndMonitor } = await import("./webserial");
+    await flashAndMonitor(workspaceFolder, port);
   }
 }

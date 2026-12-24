@@ -68,7 +68,7 @@ Press menu **View**, select **Command Palette...** and search for these commands
 
 `ESP-IDF-Web Flash` ![flash](./media/flash.png): Flash binaries from selected workspace to selected serial port. If no serial port was previously selected, it will ask the user for the serial port to use othewise use previously selected serial port.
 
-`ESP-IDF-Web Monitor` ![monitor](./media/monitor.png): Start a serial monitor terminal connected to the selected serial port. This command can run without an opened workspace folder. If no serial port was previously selected, it will ask the user for the serial port to use othewise use previously selected serial port.
+`ESP-IDF-Web Monitor` ![monitor](./media/monitor.png): Start a serial monitor terminal connected to the selected serial port. This command can run without an opened workspace folder. If no serial port was previously selected, it will ask the user for the serial port to use othewise use previously selected serial port. The monitor uses `@espressif/esp-idf-monitor-js`. Press Ctrl+] to exit and Ctrl+R to reset. Other IDF monitor commands such as flash, bootloader reset, timestamps, and log capture also work with Ctrl and the command letter. When the build directory contains `project_description.json` and the application ELF, the monitor decodes addresses, panic backtraces, and core dumps.
 
 `ESP-IDF-Web Flash and Monitor`: Flash binaries from selected workspace folder to selected serial port and start a serial monitor terminal to selected serial port. If no serial port was previously selected, it will ask the user for the serial port to use othewise use previously selected serial port.
 
@@ -78,7 +78,9 @@ Press menu **View**, select **Command Palette...** and search for these commands
 
 `ESP-IDF-Web Disconnect serial port`: Dispose of currently selected serial port. This command is executed when you click the serial port shown in the status bar.
 
-> **NOTE:** The `ESP-IDF-Web Flash` command depends on `flasher_args.json` from the ESP-IDF project build directory. The `ESP-IDF-Web Monitor` command uses `monitor_baud` from `project_description.json` when that file exists in the build directory. If no workspace folder is open or `project_description.json` is missing, monitor continues using `idfWeb.monitorBaudRate`. The build directory is `${workspaceFolder}/build` unless you set `idfWeb.buildPath`. Relative values are joined with the workspace folder. The resolved path is printed in the **ESP-IDF Web** output channel.
+`ESP-IDF-Web Select monitor ROM ELF`: Open a file picker and store the selected ROM ELF path in `idfWeb.monitor.romElf`.
+
+> **NOTE:** The `ESP-IDF-Web Flash` command depends on `flasher_args.json` from the ESP-IDF project build directory. The `ESP-IDF-Web Monitor` command uses `monitor_baud`, `target`, `app_elf`, and `bootloader_elf` from `project_description.json` when that file exists in the build directory. If no workspace folder is open or `project_description.json` is missing, monitor continues using `idfWeb.monitor.baudRate` and `idfWeb.monitor.target`. The build directory is `${workspaceFolder}/build` unless you set `idfWeb.buildPath`. Relative values are joined with the workspace folder. The resolved path is printed in the **ESP-IDF Web** output channel.
 
 ## Settings
 
@@ -86,13 +88,51 @@ Press menu **View**, select **Command Palette...** and search for these commands
 
 `idfWeb.buildPath`: Build directory for flash and monitor artifacts (`flasher_args.json`, `project_description.json`, binary files). Empty (default) uses `${workspaceFolder}/build`. Relative values are joined with the workspace folder.
 
-`idfWeb.monitorBaudRate`: Baud rate for `ESP-IDF-Web Monitor` when no workspace folder is open or `project_description.json` is missing. Default is `115200` (`74880` or `115200`).
-
 `idfWeb.enableStatusBarIcons`: Show or hide the ESP-IDF Web extension status bar icons: (Selected serial port, Flash and Monitor icons). This setting can only be modified in User Settings.
 
 `idfWeb.useWebUsbCh340`: Select WCH CH340/CH341 adapters with WebUSB so flash can change baud rate in place. Enable this when native Web Serial keeps the adapter at 115200. Leave it off for CP2102, FTDI, ESP USB-JTAG, and CH343 (use Web Serial for those).
 
-For `ESP-IDF-Web Monitor` command, the baud rate used is determined from build directory's `project_description.json` field called `monitor_baud` when that file exists. Otherwise the `idfWeb.monitorBaudRate` setting is used.
+### ESP-IDF Web Monitor
+
+These settings configure `@espressif/esp-idf-monitor-js`. They apply the next time the monitor starts.
+
+`idfWeb.monitor.baudRate`: Baud rate for `ESP-IDF-Web Monitor` when no workspace folder is open or `project_description.json` is missing. Default is `115200` (`74880` or `115200`). The previous `idfWeb.monitorBaudRate` key is still read if the new key is unset.
+
+`idfWeb.monitor.target`: Chip name used when `project_description.json` has no `target`. Default is `esp32`.
+
+`idfWeb.monitor.printFilter`: ESP log filter, for example `wifi:I *:E`. Empty shows every line.
+
+`idfWeb.monitor.eol`: Line ending written to the device. `CR`, `LF`, or `CRLF`. Default is `CR`.
+
+`idfWeb.monitor.noReset`: Skip the hard reset that normally runs on the first open. Default is `false`.
+
+`idfWeb.monitor.timestamps`: Prefix each chip line with a timestamp. Default is `false`.
+
+`idfWeb.monitor.timestampFormat`: Timestamp format. Default is `%Y-%m-%d %H:%M:%S`.
+
+`idfWeb.monitor.decodeAddresses`: Resolve `0x` addresses that fall in an executable ELF section. Default is `true`.
+
+`idfWeb.monitor.decodePanic`: `backtrace` captures a panic register dump. `disable` leaves the dump undecoded. Default is `backtrace`.
+
+`idfWeb.monitor.decodeCoredumps`: `info` captures a UART core dump. `disable` lets the bytes pass through. Default is `info`.
+
+`idfWeb.monitor.autoColor`: Paint `I`, `W`, and `E` log lines. Default is `true`.
+
+`idfWeb.monitor.reconnectDelay`: Seconds to wait before reopening a dropped port. Default is `0.5`.
+
+`idfWeb.monitor.openPortAttempts`: Cold-start open attempts. `1` fails immediately, `0` retries forever. Default is `1`.
+
+`idfWeb.monitor.encrypted`: Report flash requests as encrypted targets. Default is `false`.
+
+`idfWeb.monitor.skipMenuKey`: When `true`, Ctrl monitor commands work without pressing the menu key first. Default is `true`.
+
+`idfWeb.monitor.customResetSequence`: Custom bootloader sequence (`D0|R1|W0.1|U0,1`). Empty uses the default classic or USB-JTAG sequence.
+
+`idfWeb.monitor.customHardResetSequence`: Custom hard-reset sequence. Empty uses the default hard reset.
+
+`idfWeb.monitor.romElf`: Path to the ROM ELF used when an address is not in any application image. Empty skips ROM decode. Relative values are joined with the workspace folder. You can also run **ESP-IDF-Web Select monitor ROM ELF** to pick a file.
+
+For `ESP-IDF-Web Monitor` command, the baud rate used is determined from build directory's `project_description.json` field called `monitor_baud` when that file exists. Otherwise the `idfWeb.monitor.baudRate` setting is used. Address decode, panic backtraces, and core dump reports use the ELF files named by `app_elf` and `bootloader_elf` when those files are present. If `idfWeb.monitor.romElf` is set, ROM addresses are decoded with that file.
 
 ## Test the extension
 

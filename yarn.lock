@@ -200,6 +200,11 @@
   resolved "https://registry.yarnpkg.com/@eslint/js/-/js-8.57.0.tgz#a5417ae8427873f1dd08b70b3574b453e67b5f7f"
   integrity sha512-Ys+3g2TaW7gADOJzPt83SJtCDhMjndcDMFVQ/Tj9iA1BfJzFKD9mAUXT3OenpuPHbI6P/myECxRJrofUsDx/5g==
 
+"@espressif/esp-idf-monitor-js@0.2.0":
+  version "0.2.0"
+  resolved "https://registry.yarnpkg.com/@espressif/esp-idf-monitor-js/-/esp-idf-monitor-js-0.2.0.tgz#0fc4e8fb708225e388de44ccbda414aae20a3a7d"
+  integrity sha512-pPDTT4YIqTrk5lWhjxv6jv83f0Z4liVkHrfZsjpQl3tEaRPZyBDqw27x944+xQwfpggXvmlCQae6NOiE5QRFmQ==
+
 "@humanwhocodes/config-array@^0.11.14":
   version "0.11.14"
   resolved "https://registry.yarnpkg.com/@humanwhocodes/config-array/-/config-array-0.11.14.tgz#d78e481a039f7566ecc9660b4ea7fe6b1fec442b"
@@ -1825,6 +1830,11 @@ eslint@^8.57.0:
     strip-ansi "^6.0.1"
     text-table "^0.2.0"
 
+esp-flasher-stub@^1.5.0:
+  version "1.5.0"
+  resolved "https://registry.yarnpkg.com/esp-flasher-stub/-/esp-flasher-stub-1.5.0.tgz#6bdbe36d19f4e02d923964073833c60064fbd196"
+  integrity sha512-EzT5sZXggqUB+yHeSPhKXKfmpzSaTtND7xbBEO19JTDnIfOhT6LA/yKYDmD12IDd6ZCGBpCb7pp15i3VXgqmNw==
+
 espree@^9.6.0, espree@^9.6.1:
   version "9.6.1"
   resolved "https://registry.yarnpkg.com/espree/-/espree-9.6.1.tgz#a2a17b8e434690a5432f2f8018ce71d331a48c6f"
@@ -1834,12 +1844,13 @@ espree@^9.6.0, espree@^9.6.1:
     acorn-jsx "^5.3.2"
     eslint-visitor-keys "^3.4.1"
 
-esptool-js@^0.7.0:
-  version "0.7.0"
-  resolved "https://registry.yarnpkg.com/esptool-js/-/esptool-js-0.7.0.tgz#9b891bfa886a0b3373b63f1eefe5538fea56cbe8"
-  integrity sha512-9wHuW/s9t4Vs6HKcr3pra3gbRVWwaN0eabMWodWH4KEJHEYZxgmWwZ3s0F4xcWVCZOc/L98bGZ4uWoZvR8KBKA==
+esptool-js@0.8.0:
+  version "0.8.0"
+  resolved "https://registry.yarnpkg.com/esptool-js/-/esptool-js-0.8.0.tgz#de300ad07bb421fa411b04da985baf3de1a1b713"
+  integrity sha512-y6hEAzwBgL4rdIoo1/SNQ08t9PrgjsziDkiPLZyKUK9cJHs6PUct8VHupNBt+mAaRk7DE49C7lyNORS91od4aQ==
   dependencies:
     atob-lite "^2.0.0"
+    esp-flasher-stub "^1.5.0"
     pako "^2.1.0"
 
 esquery@^1.4.2:
